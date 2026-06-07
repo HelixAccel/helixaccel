@@ -1,0 +1,32 @@
+## HelixAccel MVP - First End-to-End scRNA-seq Run
+
+We just completed our first full pipeline run on the HelixAccel MVP. CPU-only at this stage - GPU kernel fusion is the next milestone - but the results are already meaningful.
+
+### What ran
+
+PBMC 3K dataset (standard 10x Genomics public benchmark). Full 12-step pipeline: QC filtering, normalization, log1p, HVG selection, PCA, KNN graph, Leiden clustering, UMAP embedding, differential expression.
+
+### Results
+
+- **Cells:** 2,698 post-QC (input: 2,700)
+- **Clusters:** 8 Leiden clusters
+- **End-to-end wall time:** 90 seconds
+- **Actual compute across all 12 steps:** 32.87s
+- **Predicted runtime (our cost model):** 32.4s - tracking reality to within 1.5%
+- **Biological validity:** PBMC marker signatures present and expected - S100A9, LYZ, S100A8 for monocytes; T/B/NK signatures visible in remaining clusters
+
+### Why the 90s vs 32.87s gap
+
+The 32.87s is pure step compute. The 90s wall time includes upload (new multipart scheme), orchestration overhead, queue time, and result serialization. Closing that gap is part of the GPU work - when kernels run in-memory across the full pipeline without intermediate I/O, both numbers converge.
+
+### What is not working yet
+
+- Quality gates are returning null - ARI, marker overlap, and iLISI scores not yet surfacing in production runs
+- `totalPredictedRuntimeS` and `totalPredictedCostUsd` are empty at the run level (per-step predictions exist and are accurate - aggregation bug)
+- Cell count mismatch: run reports nCells=2700, output has 2,698 - will split into `inputCells` vs `postQCCells` explicitly
+
+### What comes next
+
+GPU kernel fusion. The CPU baseline gives us the numerical ground truth every GPU kernel must match. Normalization + log1p + HVG fused kernel ships first, targeting the same 12-step pipeline on A100 in under 5 seconds end-to-end.
+
+Early access: helixaccel.io
